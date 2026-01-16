@@ -1,0 +1,467 @@
+في هذا المشروع، ستدير الصيدلية بيانات العملاء، المنتجات، الطلبات، والأسعار الديناميكية.
+
+1. إنشاء قاعدة البيانات:
+sql
+نسخ الكود
+CREATE DATABASE pharmacy1;
+USE pharmacy1;
+2. إنشاء الجداول:
+أ. جدول المستخدمين (users):
+sql
+نسخ الكود
+CREATE TABLE users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_name VARCHAR(255) NOT NULL,
+    user_password VARCHAR(255) NOT NULL,
+    user_email VARCHAR(255) UNIQUE NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME ON UPDATE CURRENT_TIMESTAMP
+);
+ب. جدول العملاء (customers):
+sql
+نسخ الكود
+CREATE TABLE customers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    phone VARCHAR(20),
+    address TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME ON UPDATE CURRENT_TIMESTAMP
+);
+ج. جدول المنتجات (products):
+sql
+نسخ الكود
+CREATE TABLE products (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    stock INT NOT NULL DEFAULT 0,
+    image VARCHAR(255),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME ON UPDATE CURRENT_TIMESTAMP
+);
+د. جدول الأسعار الديناميكية (product_prices):
+sql
+نسخ الكود
+CREATE TABLE product_prices (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    price DECIMAL(10, 2) NOT NULL,
+    start_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    end_date DATETIME NULL,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+هـ. جدول الطلبات (orders):
+sql
+نسخ الكود
+CREATE TABLE orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    order_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    total_price DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+);
+و. جدول تفاصيل الطلبات (order_items):
+sql
+نسخ الكود
+CREATE TABLE order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    product_id INT NOT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+العلاقات بين الجداول:
+users: يُستخدم لإدارة مستخدمي النظام (المسؤولين).
+customers: يُمثل بيانات العملاء الذين يقدمون الطلبات.
+products: يحتوي على تفاصيل المنتجات المتوفرة في الصيدلية.
+product_prices: جدول وسيط لإدارة الأسعار الديناميكية لكل منتج.
+orders: يُسجل الطلبات التي يقوم بها العملاء.
+order_items: يحتوي على تفاصيل المنتجات المدرجة في الطلب.
+مخطط العلاقات:
+rust
+نسخ الكود
+users
+|
+customers ---> orders ---> order_items ---> products ---> product_prices
+أمثلة إدخال بيانات:
+إدخال مستخدم:
+sql
+نسخ الكود
+INSERT INTO users (user_name, user_password, user_email)
+VALUES ('Admin', 'hashed_password', 'admin@pharmacy.com');
+إدخال عميل:
+sql
+نسخ الكود
+INSERT INTO customers (name, email, phone, address)
+VALUES ('John Doe', 'john@example.com', '123456789', '123 Elm Street');
+إدخال منتج:
+sql
+نسخ الكود
+INSERT INTO products (name, description, stock, image)
+VALUES ('Paracetamol', 'Pain reliever', 200, 'paracetamol.jpg');
+إدخال سعر للمنتج:
+sql
+نسخ الكود
+INSERT INTO product_prices (product_id, price)
+VALUES (1, 5.50); -- Assuming product ID = 1
+إنشاء طلب:
+sql
+نسخ الكود
+INSERT INTO orders (customer_id, total_price)
+VALUES (1, 20.00); -- Assuming customer ID = 1
+إضافة تفاصيل الطلب:
+sql
+نسخ الكود
+INSERT INTO order_items (order_id, product_id, quantity)
+VALUES (1, 1, 4); -- Assuming order ID = 1 and product ID = 1
+استعلامات مفيدة:
+1. عرض الطلبات مع تفاصيل العملاء:
+sql
+نسخ الكود
+SELECT 
+    o.id AS order_id,
+    c.name AS customer_name,
+    o.order_date,
+    o.total_price
+FROM orders o
+JOIN customers c ON o.customer_id = c.id;
+2. عرض المنتجات مع الأسعار الحالية:
+sql
+نسخ الكود
+SELECT 
+    p.name AS product_name,
+    pp.price AS current_price
+FROM products p
+JOIN product_prices pp ON p.id = pp.product_id
+WHERE pp.start_date <= NOW() AND (pp.end_date IS NULL OR pp.end_date > NOW());
+3. عرض تفاصيل الطلبات مع المنتجات:
+sql
+نسخ الكود
+SELECT 
+    o.id AS order_id,
+    p.name AS product_name,
+    oi.quantity,
+    (pp.price * oi.quantity) AS total_price
+FROM order_items oi
+JOIN orders o ON oi.order_id = o.id
+JOIN products p ON oi.product_id = p.id
+JOIN product_prices pp ON p.id = pp.product_id
+WHERE pp.start_date <= NOW() AND (pp.end_date IS NULL OR pp.end_date > NOW());
+ملاحظات إضافية:
+يمكنك استخدام ON DELETE CASCADE للتأكد من حذف البيانات المرتبطة تلقائيًا عند حذف السجلات الرئيسية.
+يتم تحديث الأسعار ديناميكيًا عبر جدول product_prices.
+تأكد من اختبار الجداول باستخدام بيانات تجريبية للتأكد من صحة العلاقات.
+إذا كنت بحاجة إلى أي إضافات أو تحسينات، فأنا هنا للمساعدة! 😊
+
+
+
+
+
+
+أنت قلت:
+اعملها بInnoDB
+قال ChatGPT:
+إنشاء قاعدة البيانات باستخدام InnoDB لجميع الجداول
+1. إنشاء قاعدة البيانات
+sql
+نسخ الكود
+CREATE DATABASE pharmacy1;
+USE pharmacy1;
+2. إنشاء الجداول مع استخدام InnoDB
+أ. جدول المستخدمين (users):
+sql
+نسخ الكود
+CREATE TABLE users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_name VARCHAR(255) NOT NULL,
+    user_password VARCHAR(255) NOT NULL,
+    user_email VARCHAR(255) UNIQUE NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+ب. جدول العملاء (customers):
+sql
+نسخ الكود
+CREATE TABLE customers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    phone VARCHAR(20),
+    address TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+ج. جدول المنتجات (products):
+sql
+نسخ الكود
+CREATE TABLE products (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    stock INT NOT NULL DEFAULT 0,
+    image VARCHAR(255),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+د. جدول الأسعار الديناميكية (product_prices):
+sql
+نسخ الكود
+CREATE TABLE product_prices (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    price DECIMAL(10, 2) NOT NULL,
+    start_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    end_date DATETIME NULL,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+هـ. جدول الطلبات (orders):
+sql
+نسخ الكود
+CREATE TABLE orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    order_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    total_price DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+و. جدول تفاصيل الطلبات (order_items):
+sql
+نسخ الكود
+CREATE TABLE order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    product_id INT NOT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+العلاقات بين الجداول
+users: يُستخدم لإدارة مستخدمي النظام (المسؤولين).
+customers: يُمثل بيانات العملاء الذين يقدمون الطلبات.
+products: يحتوي على تفاصيل المنتجات المتوفرة في الصيدلية.
+product_prices: جدول وسيط لإدارة الأسعار الديناميكية لكل منتج.
+orders: يُسجل الطلبات التي يقوم بها العملاء.
+order_items: يحتوي على تفاصيل المنتجات المدرجة في الطلب.
+إدخال بيانات تجريبية:
+إدخال مستخدم:
+sql
+نسخ الكود
+INSERT INTO users (user_name, user_password, user_email)
+VALUES ('Admin', 'hashed_password', 'admin@pharmacy.com');
+إدخال عميل:
+sql
+نسخ الكود
+INSERT INTO customers (name, email, phone, address)
+VALUES ('John Doe', 'john@example.com', '123456789', '123 Elm Street');
+إدخال منتج:
+sql
+نسخ الكود
+INSERT INTO products (name, description, stock, image)
+VALUES ('Paracetamol', 'Pain reliever', 200, 'paracetamol.jpg');
+إدخال سعر للمنتج:
+sql
+نسخ الكود
+INSERT INTO product_prices (product_id, price)
+VALUES (1, 5.50); -- Assuming product ID = 1
+إنشاء طلب:
+sql
+نسخ الكود
+INSERT INTO orders (customer_id, total_price)
+VALUES (1, 20.00); -- Assuming customer ID = 1
+إضافة تفاصيل الطلب:
+sql
+نسخ الكود
+INSERT INTO order_items (order_id, product_id, quantity)
+VALUES (1, 1, 4); -- Assuming order ID = 1 and product ID = 1
+التحقق من العلاقة وسلامة البيانات:
+عرض الطلبات مع تفاصيل العملاء:
+sql
+نسخ الكود
+SELECT 
+    o.id AS order_id,
+    c.name AS customer_name,
+    o.order_date,
+    o.total_price
+FROM orders o
+JOIN customers c ON o.customer_id = c.id;
+عرض المنتجات مع الأسعار الحالية:
+sql
+نسخ الكود
+SELECT 
+    p.name AS product_name,
+    pp.price AS current_price
+FROM products p
+JOIN product_prices pp ON p.id = pp.product_id
+WHERE pp.start_date <= NOW() AND (pp.end_date IS NULL OR pp.end_date > NOW());
+عرض تفاصيل الطلبات مع المنتجات:
+sql
+نسخ الكود
+SELECT 
+    o.id AS order_id,
+    p.name AS product_name,
+    oi.quantity,
+    (pp.price * oi.quantity) AS total_price
+FROM order_items oi
+JOIN orders o ON oi.order_id = o.id
+JOIN products p ON oi.product_id = p.id
+JOIN product_prices pp ON p.id = pp.product_id
+WHERE pp.start_date <= NOW() AND (pp.end_date IS NULL OR pp.end_date > NOW());
+مزايا استخدام InnoDB:
+دعم العلاقات: يوفر InnoDB دعمًا كاملاً للعلاقات باستخدام المفاتيح الأجنبية.
+سلامة البيانات: يتم ضمان سلامة البيانات بفضل قيود ON DELETE CASCADE و ON UPDATE CASCADE.
+قابلية التوسع: يدعم الأحجام الكبيرة من البيانات بكفاءة.
+قابلية الاسترجاع: في حالة الفشل، يدعم InnoDB ميزة استرجاع البيانات.
+
+---------------------------------------------------
+لإظهار بيانات المنتجات مع الأسعار، يمكننا استخدام استعلام يربط جدول products بجدول product_prices للحصول على السعر الحالي لكل منتج. إليك الطريقة:
+
+استعلام لإظهار المنتجات مع الأسعار الحالية:
+sql
+نسخ الكود
+SELECT 
+    p.id AS product_id,
+    p.name AS product_name,
+    p.description AS product_description,
+    p.stock AS product_stock,
+    p.image AS product_image,
+    pp.price AS current_price
+FROM 
+    products p
+LEFT JOIN 
+    product_prices pp 
+ON 
+    p.id = pp.product_id
+WHERE 
+    pp.start_date <= NOW() 
+    AND (pp.end_date IS NULL OR pp.end_date > NOW());
+شرح الاستعلام:
+products p: يعرض جميع البيانات من جدول المنتجات.
+LEFT JOIN product_prices pp: يربط المنتجات مع جدول الأسعار.
+pp.start_date <= NOW(): يتحقق من أن تاريخ بدء السعر قبل أو يساوي الوقت الحالي.
+pp.end_date IS NULL OR pp.end_date > NOW(): يتحقق من أن السعر الحالي لم ينتهِ أو لا يوجد له تاريخ انتهاء.
+SELECT: يعرض أعمدة محددة تشمل تفاصيل المنتج والسعر.
+النتيجة المتوقعة:
+product_id	product_name	product_description	product_stock	product_image	current_price
+1	Paracetamol	Pain reliever	200	paracetamol.jpg	5.50
+2	Aspirin	Fever reducer	150	aspirin.jpg	3.75
+إذا أردت عرض المنتجات بدون سعر (لمنتجات لم تُسجل أسعارها بعد):
+يمكنك استخدام LEFT JOIN كما في المثال أعلاه لضمان ظهور جميع المنتجات حتى تلك التي لا تحتوي على سعر حالي.
+
+إذا كنت بحاجة إلى تعديلات إضافية، أنا هنا للمساعدة! 😊
+
+
+
+
+
+
+أنت قلت:
+تقرير من عدة جداول كعرض بجدول واخد
+قال ChatGPT:
+لإنشاء تقرير يعرض بيانات متكاملة من عدة جداول في جدول واحد، يمكننا استخدام JOIN لجمع البيانات. سنعرض مثلاً بيانات العملاء، الطلبات، تفاصيل الطلبات، والمنتجات مع الأسعار الحالية.
+
+استعلام التقرير المتكامل:
+sql
+نسخ الكود
+SELECT 
+    o.id AS order_id,
+    c.name AS customer_name,
+    c.email AS customer_email,
+    o.order_date,
+    p.name AS product_name,
+    oi.quantity AS product_quantity,
+    pp.price AS product_price,
+    (oi.quantity * pp.price) AS total_item_price
+FROM 
+    orders o
+JOIN 
+    customers c 
+ON 
+    o.customer_id = c.id
+JOIN 
+    order_items oi 
+ON 
+    o.id = oi.order_id
+JOIN 
+    products p 
+ON 
+    oi.product_id = p.id
+JOIN 
+    product_prices pp 
+ON 
+    p.id = pp.product_id
+WHERE 
+    pp.start_date <= NOW()
+    AND (pp.end_date IS NULL OR pp.end_date > NOW());
+شرح الاستعلام:
+orders o: الجدول الرئيسي الذي يحتوي على بيانات الطلبات.
+JOIN customers c: لربط الطلبات ببيانات العملاء.
+JOIN order_items oi: لربط الطلبات بتفاصيل الطلبات.
+JOIN products p: لربط تفاصيل الطلبات ببيانات المنتجات.
+JOIN product_prices pp: لربط المنتجات بأسعارها الحالية.
+pp.start_date <= NOW() و pp.end_date IS NULL OR pp.end_date > NOW(): يضمن عرض الأسعار الحالية فقط.
+(oi.quantity * pp.price): لحساب التكلفة الإجمالية لكل منتج في الطلب.
+النتيجة المتوقعة:
+order_id	customer_name	customer_email	order_date	product_name	product_quantity	product_price	total_item_price
+1	John Doe	john@example.com	2025-01-05 12:00	Paracetamol	3	5.50	16.50
+1	John Doe	john@example.com	2025-01-05 12:00	Aspirin	2	3.75	7.50
+ملاحظات:
+التنسيق: يمكن تعديل الأعمدة وترتيبها حسب الحاجة.
+فلترة البيانات: يمكنك إضافة فلترة إضافية باستخدام WHERE (مثل تاريخ الطلبات أو أسماء العملاء).
+عرض السعر الإجمالي للطلب بالكامل: أضف استعلام تجميعي لحساب الإجمالي:
+sql
+نسخ الكود
+SELECT 
+    o.id AS order_id,
+    c.name AS customer_name,
+    SUM(oi.quantity * pp.price) AS total_order_price
+FROM 
+    orders o
+JOIN 
+    customers c ON o.customer_id = c.id
+JOIN 
+    order_items oi ON o.id = oi.order_id
+JOIN 
+    products p ON oi.product_id = p.id
+JOIN 
+    product_prices pp ON p.id = pp.product_id
+WHERE 
+    pp.start_date <= NOW()
+    AND (pp.end_date IS NULL OR pp.end_date > NOW())
+GROUP BY 
+    o.id, c.name;
+--------------------
+جدول المنتجات: لتخزين معلومات المنتجات.
+جدول العملاء: لتخزين معلومات العملاء.
+جدول الطلبات: لتسجيل الطلبات.
+2. تصميم الجداول
+جدول المنتجات (products)
+
+id (رقم تعريفي - مفتاح رئيسي)
+name (اسم المنتج)
+description (الوصف)
+price (السعر)
+stock (الكمية المتوفرة)
+image (مسار الصورة)
+جدول العملاء (customers)
+
+id (رقم تعريفي - مفتاح رئيسي)
+name (اسم العميل)
+email (البريد الإلكتروني)
+phone (رقم الهاتف)
+address (العنوان)
+جدول الطلبات (orders)
+
+id (رقم تعريفي - مفتاح رئيسي)
+customer_id (رقم العميل - مفتاح خارجي)
+order_date (تاريخ الطلب)
+total_price (السعر الإجمالي)
+جدول تفاصيل الطلبات (order_items)
+
+id (رقم تعريفي - مفتاح رئيسي)
+order_id (رقم الطلب - مفتاح خارجي)
+product_id (رقم المنتج - مفتاح خارجي)
+quantity (الكمية)
+
